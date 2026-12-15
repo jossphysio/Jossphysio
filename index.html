@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>jossphysio – suivi</title>
 <meta name="theme-color" content="#111111">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,10 @@
    LAYOUT barre noire, onglets à gauche sur iPad, en haut sur téléphone */
 :root{color-scheme:light;--bg:#f3f2ef;--card:#fff;--ink:#111;--mut:#6b6966;--line:#e3e1dc;--soft:#f7f6f3;--ok:#1d7a46;--okb:#e3f3e9;--ko:#c0392b;--kob:#fbe7e4;--warn:#a86a00;--warnb:#fdf1d8;--r:14px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+*{touch-action:manipulation}
+.vctl,.vmarks,.vbox,button,.btn,.chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.stepb{min-width:84px;min-height:52px;font-size:17px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 Poppins,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
 button{font:inherit;color:inherit}
 h1{font-size:30px;line-height:1.1;margin:0;letter-spacing:-.01em}
@@ -1274,10 +1277,11 @@ function tabSauts(p) {
   return h;
 }
 function jjHome(p) {
-  const last = (m) => p.sauts.filter((s) => jjMode(s) === m).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  const last = (m) => p.sauts.filter((s) => jjMode(s) === m && (m !== "fv" || s.fv)).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || p.sauts.filter((s) => jjMode(s) === m).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   return `<section class="jjbrand"><div><b>Joss Jump</b><span>Analyse vidéo des sauts · image par image</span></div><svg viewBox="0 0 64 64" class="jjchev"><path d="M14 30l18-14 18 14"/><path d="M14 42l18-14 18 14" opacity=".6"/><path d="M14 54l18-14 18 14" opacity=".3"/></svg></section>
   <div class="jjgrid">${JJ_MODES.map((m) => { const l = last(m.id); return `<button class="jjcard" data-act="jjOpen" data-m="${m.id}"><svg viewBox="0 0 64 64">${JJ_ICONS[m.id]}</svg><b>${esc(m.name)}</b><small>${esc(m.sub)}</small>${l ? `<span class="jjlast">Dernier : ${fdate(l.date)} · ${jjSummary(l)}</span>` : ""}</button>`; }).join("")}</div>
-  <section class="card"><h2>Bien filmer</h2><ul class="tips"><li>iPad posé ou tenu fixe, <b>de profil</b>, à 1-2 m, pieds bien visibles.</li><li>Appareil photo en mode <b>Ralenti</b> (240 i/s si possible).</li><li>Dans l'appli : choisis la vidéo, avance <b>image par image</b> et marque les instants demandés.</li><li>Fais 2 à 3 essais par test : l'appli garde le meilleur et la moyenne.</li></ul></section>`;
+  ${JJ_MODES.some((m) => p.sauts.some((s) => jjMode(s) === m.id)) ? `<h2 class="grp">Ce qui a déjà été mesuré</h2>${JJ_MODES.map((m) => jjHistory(p, m.id, true)).join("")}` : ""}
+  <details class="card help"><summary><b>Bien filmer</b></summary><ul class="tips"><li>iPad posé ou tenu fixe, <b>de profil</b>, à 1-2 m, pieds bien visibles.</li><li>Appareil photo en mode <b>Ralenti</b> (240 i/s si possible).</li><li>Dans l'appli : choisis la vidéo, avance <b>image par image</b> et marque les instants demandés.</li><li>Fais 2 à 3 essais par test : l'appli garde le meilleur et la moyenne.</li></ul></details>`;
 }
 function jjSummary(s) {
   const m = jjMode(s);
@@ -1299,7 +1303,7 @@ function jjConfig(p, J) {
 function jjVideo(J) {
   const ar = J.ar ? `style="aspect-ratio:${J.ar};width:min(100%, calc(62vh * ${J.ar}))"` : "";
   let marks = "";
-  const mk = (k, n, lab, hint) => `<button class="btn mk ${J.marks[k] != null ? "set" : ""}" data-mark="${k}">${n} ${lab}<small>${J.marks[k] != null ? r2(J.marks[k]) + " s" : hint}</small></button>`;
+  const mk = (k, n, lab, hint) => `<button class="btn mk ${J.marks[k] != null ? "set" : ""}" data-mark="${k}">${n} ${lab}<small>${J.marks[k] != null ? J.marks[k].toFixed(3).replace(".", ",") + " s" : hint}</small></button>`;
   if (J.view === "vertical" || J.view === "asym" || J.view === "fv") {
     const dj = J.type === "Drop jump" && J.view !== "fv";
     marks = `<div class="vmarks">${dj ? mk("contact", "①", "Contact au sol", "1re image au sol") : ""}${mk("takeoff", dj ? "②" : "①", "Décollage", "dernière image au sol")}${mk("landing", dj ? "③" : "②", "Atterrissage", "1re image au sol")}</div>`;
@@ -1314,7 +1318,7 @@ function jjVideo(J) {
   return `<label class="btn ${J.url ? "ghost" : ""} filebtn nomt">${J.url ? "Changer de vidéo" : "Choisir ou filmer une vidéo"}<input type="file" accept="video/*" id="jumpFile" hidden></label>
   ${J.url ? `<div class="vidwrap"><div class="vbox" ${ar}><video id="jv" src="${J.url}" playsinline muted preload="auto"></video><div class="vover ${J.pick ? "on" : ""}" id="jover">${pts}</div></div></div>
   <input type="range" id="jscrub" min="0" max="1000" step="1" value="0" aria-label="Position dans la vidéo">
-  <div class="vctl"><button class="btn ghost" data-step="-10">−10</button><button class="btn ghost" data-step="-5">−5</button><button class="btn ghost" data-step="-1">◀ 1 image</button><span id="jtime" class="jtime">0,000 s</span><button class="btn ghost" data-step="1">1 image ▶</button><button class="btn ghost" data-step="5">+5</button><button class="btn ghost" data-step="10">+10</button><button class="btn ghost" data-act="jplay">Lecture lente</button></div>${marks}` : `<p class="muted small">Pas de vidéo ? Tu peux aussi saisir un résultat à la main plus bas.</p>`}`;
+  <div class="vctl"><button class="btn ghost stepb" data-step="-5">◀◀ −5</button><button class="btn ghost stepb" data-step="-2">◀ −2</button><span id="jtime" class="jtime">0,000 s</span><button class="btn ghost stepb" data-step="2">+2 ▶</button><button class="btn ghost stepb" data-step="5">+5 ▶▶</button><button class="btn ghost" data-act="jplay">Lecture lente</button></div><p class="muted small center" id="jfps">${J.fpsAuto ? `Vidéo détectée à ${J.fps} images/s · +2 = ${r1(2000 / J.fps)} ms` : "Détection de la cadence…"}</p>${marks}` : `<p class="muted small">Pas de vidéo ? Tu peux aussi saisir un résultat à la main plus bas.</p>`}`;
 }
 function jjCalc(p, J) {
   const k = 1 / (+J.slow || 1); const m = J.marks; const o = {};
@@ -1355,7 +1359,7 @@ function jjLive(p, J) {
   const ok = J.view === "horizontal" ? r.dist != null : J.view === "repete" ? r.jumps && r.jumps.length : r.h != null;
   let seqTbl = "";
   if (J.view === "repete" && r.jumps && r.jumps.length) seqTbl = `<div class="tblw"><table class="tbl"><thead><tr><th>Saut</th><th>Vol (ms)</th><th>Hauteur (cm)</th><th>Contact (ms)</th><th>RSI</th></tr></thead><tbody>${r.jumps.map((j, i) => `<tr><td>${i + 1}</td><td class="nc">${r1(j.tv)}</td><td class="nc">${r1(j.h)}</td><td class="nc">${j.tc ? r1(j.tc) : "—"}</td><td class="nc">${j.rsi ? r2(j.rsi) : "—"}</td></tr>`).join("")}</tbody></table></div>${r.fatigue != null ? `<p class="muted small">Indice de fatigue : <b>${r1(r.fatigue)} %</b> (baisse du RSI des 2 derniers sauts par rapport au meilleur).</p>` : ""}`;
-  return `<div class="jres">${cells}</div>${seqTbl}<div class="row"><button class="btn" data-act="jjAddTrial" ${ok ? "" : "disabled"}>Ajouter cet essai</button><button class="btn ghost" data-act="jjRestart">↺ Recommencer l'essai</button><button class="btn ghost" data-act="jjManual">Saisir à la main</button></div>`;
+  return `<div class="jres">${cells}</div>${seqTbl}<div class="row"><button class="btn" data-act="jjAddTrial" ${ok ? "" : "disabled"}>Ajouter cet essai</button>${J.url ? `<button class="btn ghost" data-act="jjRestart">↺ Recommencer la vidéo</button>` : ""}<button class="btn ghost" data-act="jjManual">Saisir à la main</button></div>`;
 }
 function jjSession(p, J) {
   if (!J.trials.length) return "";
@@ -1411,7 +1415,7 @@ function fvBlock(p, trials) {
   <svg viewBox="0 0 ${W} ${H}" class="chart nochart">${g}</svg><div class="legend"><span><i class="sw s0"></i>Profil actuel</span><span><i class="sw s1"></i>Profil optimal (même Pmax)</span><span><i class="sw s2"></i>Essais (meilleur par charge)</span></div>
   <p class="muted small">hpo = ${r1(R.hpo * 100)} cm · R² = ${r2(R.r2)} · hauteur à vide estimée ${r1(R.hNow)} cm, potentielle avec un profil optimal ${r1(R.hOpt)} cm (Samozino et al., 2012).</p>`;
 }
-function jjHistory(p, mode) {
+function jjHistory(p, mode, compact) {
   const ss = p.sauts.filter((s) => jjMode(s) === mode);
   if (!ss.length) return "";
   const sessions = {}; ss.forEach((s) => { const k = s.session || s.date + "|" + s.type; (sessions[k] = sessions[k] || []).push(s); });
@@ -1421,15 +1425,17 @@ function jjHistory(p, mode) {
   if (mode === "repete") chart = lineChart({ series: [{ name: "RSI moyen", pts: bestBy(ss, (s) => s.rsi) }], week: (x) => weekOf(p, isoOf(x)) });
   if (mode === "asym") chart = lineChart({ series: sideOrder(p, ["Droit", "Gauche"]).map((sd) => ({ name: sd + (sd === p.cote ? " (atteint)" : ""), pts: bestBy(ss.filter((s) => s.side === sd), (s) => s.h) })), week: (x) => weekOf(p, isoOf(x)) });
   if (mode === "fv") chart = lineChart({ series: [{ name: "Pmax (W/kg)", pts: list.filter((l) => l[0].fv).map((l) => ({ x: dms(l[0].date), y: l[0].fv.Pmax })) }], week: (x) => weekOf(p, isoOf(x)) });
-  return `<section class="card"><h2>Historique</h2>${chart}<div class="tblw"><table class="tbl"><thead><tr><th>Date</th><th>Test</th><th>Essais</th><th>Meilleur</th><th>Détail</th><th></th></tr></thead><tbody>${list.map((l) => {
+  const M = JJ_MODES.find((m) => m.id === mode);
+  const shown = compact ? list.slice(0, 3) : list;
+  return `<section class="card">${compact ? `<div class="bhead"><h2>${esc(M.name)}</h2><button class="btn ghost sm" data-act="jjOpen" data-m="${mode}">Nouveau test</button></div>` : `<h2>Historique</h2>`}${chart}<div class="tblw"><table class="tbl"><thead><tr><th>Date</th><th>Test</th><th>Essais</th><th>Meilleur</th><th>Détail</th>${compact ? "" : "<th></th>"}</tr></thead><tbody>${shown.map((l) => {
     const s0 = l[0]; const vals = l.map((s) => (mode === "repete" ? s.rsi : jjVal(s))).filter((x) => x != null);
     let det = "";
     if (mode === "asym") { const d = Math.max(...l.filter((s) => s.side === "Droit").map((s) => s.h)), g = Math.max(...l.filter((s) => s.side === "Gauche").map((s) => s.h)); if (isFinite(d) && isFinite(g)) det = `D ${r1(d)} / G ${r1(g)} · asym. ${r1(((Math.max(d, g) - Math.min(d, g)) / Math.max(d, g)) * 100)} %`; }
     if (mode === "fv" && s0.fv) det = `F0 ${r1(s0.fv.F0)} · V0 ${r2(s0.fv.V0)} · Pmax ${r1(s0.fv.Pmax)} · déséq. ${r1(s0.fv.imb)} %`;
     if (mode === "vertical" && s0.Prel) det = `${r1(Math.max(...l.map((s) => s.Prel || 0)))} W/kg`;
     if (mode === "repete") det = `contact ${r1(s0.tc)} ms${s0.fatigue != null ? " · fatigue " + r1(s0.fatigue) + " %" : ""}`;
-    return `<tr><td>${fdate(s0.date)} <small class="muted">S${weekOf(p, s0.date) ?? "?"}</small></td><td>${esc(s0.type || "")}</td><td class="nc">${l.length}</td><td class="nc"><b>${mode === "repete" ? "RSI " + r2(Math.max(...vals)) : r1(Math.max(...vals)) + " cm"}</b></td><td class="small">${det}</td><td><button class="ib danger" data-act="jjDelSession" data-ids="${l.map((s) => s.id).join(",")}" aria-label="Supprimer la session">✕</button></td></tr>`;
-  }).join("")}</tbody></table></div></section>`;
+    return `<tr><td>${fdate(s0.date)} <small class="muted">S${weekOf(p, s0.date) ?? "?"}</small></td><td>${esc(s0.type || "")}</td><td class="nc">${l.length}</td><td class="nc"><b>${mode === "repete" ? "RSI " + r2(Math.max(...vals)) : r1(Math.max(...vals)) + " cm"}</b></td><td class="small">${det}</td>${compact ? "" : `<td><button class="ib danger" data-act="jjDelSession" data-ids="${l.map((s) => s.id).join(",")}" aria-label="Supprimer la session">✕</button></td>`}</tr>`;
+  }).join("")}</tbody></table></div>${compact && list.length > 3 ? `<p class="muted small">${list.length - 3} session(s) plus ancienne(s) : ouvre « ${esc(M.name)} » pour tout voir.</p>` : ""}</section>`;
 }
 const bestBy = (ss, f) => { const m = {}; ss.forEach((s) => { const v = f(s); if (v == null) return; if (m[s.date] == null || v > m[s.date]) m[s.date] = v; }); return Object.entries(m).map(([d, v]) => ({ x: dms(d), y: v })); };
 const jr = (l, v, u) => `<div class="jr"><span>${l}</span><b>${v == null || isNaN(v) ? "—" : u === "m/s" ? r2(v) : u === "" ? v : r1(v)}</b><small>${u}</small></div>`;
@@ -1448,11 +1454,19 @@ function mountJump() {
   const v = $("#jv"); if (!v) return; const J = UI.jump;
   const sc = $("#jscrub"), tt = $("#jtime");
   const upd = () => { tt.textContent = v.currentTime.toFixed(3).replace(".", ",") + " s"; if (v.duration) sc.value = Math.round((v.currentTime / v.duration) * 1000); };
+  if (!J.fpsAuto && "requestVideoFrameCallback" in v) v.addEventListener("loadeddata", () => detectFps(v, J), { once: true });
   v.addEventListener("loadedmetadata", () => { if (v.videoWidth && !J.ar) { J.ar = v.videoWidth / v.videoHeight; const b = v.closest(".vbox"); if (b) { b.style.aspectRatio = J.ar; b.style.width = `min(100%, calc(62vh * ${J.ar}))`; } } if (J.t) v.currentTime = J.t; upd(); });
   v.addEventListener("timeupdate", upd); v.addEventListener("seeked", upd);
   sc.addEventListener("input", () => { if (v.duration) { v.pause(); v.currentTime = (sc.value / 1000) * v.duration; } });
   const ov = $("#jover");
   if (ov) ov.addEventListener("click", (e) => { if (!J.pick) return; const r = ov.getBoundingClientRect(); J.pts[J.pick] = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; const order = ["c1", "c2", "a", "b"]; const nx = order.find((k) => !J.pts[k]); J.pick = nx || null; J.t = v.currentTime; rr(); });
+}
+function jjClearVideo(J) { if (J.url) URL.revokeObjectURL(J.url); J.url = null; J.ar = null; J.fpsAuto = false; J.marks = {}; J.seq = []; J.pts = {}; J.pick = null; J.t = 0; }
+function detectFps(v, J) {
+  const t0 = v.currentTime; const times = []; let n = 0, fin = false;
+  const done = () => { if (fin) return; fin = true; v.pause(); const d = []; for (let i = 1; i < times.length; i++) { const x = times[i] - times[i - 1]; if (x > 0.0005) d.push(x); } if (d.length) { const fps = 1 / Math.min(...d); const std = [24, 25, 30, 48, 50, 60, 100, 120, 240]; const best = std.reduce((a, b) => (Math.abs(b - fps) < Math.abs(a - fps) ? b : a)); J.fps = best; J.fpsAuto = true; const el = $("#jfps"); if (el) el.textContent = `Vidéo détectée à ${best} images/s · +2 = ${r1(2000 / best)} ms`; } else { const el = $("#jfps"); if (el) el.textContent = `Cadence : ${J.fps} images/s (à vérifier dans Réglages vidéo)`; } v.playbackRate = 1; v.currentTime = t0; };
+  const cb = (now, meta) => { times.push(meta.mediaTime); if (++n < 12 && !fin) v.requestVideoFrameCallback(cb); else done(); };
+  try { v.playbackRate = 0.25; v.requestVideoFrameCallback(cb); v.play().catch(() => done()); setTimeout(done, 3000); } catch (e) {}
 }
 const JJ_ACT = {
   jjHome: () => { const J = jjState(); J.view = "home"; J.trials = []; J.marks = {}; J.seq = []; J.pts = {}; J.pick = null; render(); },
@@ -1460,15 +1474,15 @@ const JJ_ACT = {
   jjPick: (el) => { const J = UI.jump; J.pick = J.pick === el.dataset.k ? null : el.dataset.k; const v = $("#jv"); if (v) J.t = v.currentTime; rr(); },
   jjSeq: () => { const v = $("#jv"); if (!v) return; const J = UI.jump; const t = v.currentTime; if (J.seq.length && t <= J.seq[J.seq.length - 1]) { flash("Avance dans la vidéo avant de marquer"); return; } J.seq.push(t); J.t = t; rr(); },
   jjSeqUndo: () => { const J = UI.jump; J.seq.pop(); const v = $("#jv"); if (v) J.t = v.currentTime; rr(); },
-  jjAddTrial: () => { const p = P(), J = UI.jump; const r = jjCalc(p, J); const t = jjTrialFrom(p, J, r); J.trials.push(t); J.marks = {}; J.seq = []; if (J.view === "horizontal") J.pts = { c1: J.pts.c1, c2: J.pts.c2 }; const v = $("#jv"); if (v) J.t = v.currentTime; flash("Essai ajouté"); rr(); },
-  jjRestart: () => { const J = UI.jump; J.marks = {}; J.seq = []; J.pts = J.view === "horizontal" ? { c1: J.pts.c1, c2: J.pts.c2 } : {}; J.pick = null; J.t = 0; const v = $("#jv"); if (v) { v.pause(); v.currentTime = 0; } flash("Essai remis à zéro"); rr(); },
+  jjAddTrial: () => { const p = P(), J = UI.jump; const r = jjCalc(p, J); const t = jjTrialFrom(p, J, r); J.trials.push(t); jjClearVideo(J); flash("Essai ajouté · prêt pour le suivant"); rr(); },
+  jjRestart: () => { UI.modal = { kind: "confirm", title: "Es-tu sûr de vouloir recommencer la vidéo ?", text: "La vidéo et les marques de cet essai seront supprimées, puis la caméra s'ouvre pour filmer à nouveau.", yes: "Recommencer", on: () => { const J = UI.jump; if (J.url) URL.revokeObjectURL(J.url); J.url = null; J.ar = null; J.fpsAuto = false; J.marks = {}; J.seq = []; J.pts = {}; J.pick = null; J.t = 0; UI.keepScroll = true; }, after: () => { const f = $("#jumpFile"); if (f) f.click(); } }; rr(); },
   jjRestartAll: () => { UI.modal = { kind: "confirm", title: "Recommencer le test ?", text: "Les essais de cette session (pas encore enregistrés) seront effacés.", yes: "Recommencer", on: () => { const J = UI.jump; J.trials = []; J.marks = {}; J.seq = []; J.pts = {}; J.pick = null; J.t = 0; UI.keepScroll = true; } }; rr(); },
   jjDelTrial: (el) => { UI.jump.trials.splice(+el.dataset.i, 1); rr(); },
   jjSave: () => {
     const p = P(), J = UI.jump; if (!J.trials.length) return; const sid = uid(); const date = today();
     let fv = null; if (J.view === "fv") { const R = fvCompute(p, J.trials); if (!R.err) fv = { F0: R.F0, V0: R.V0, Pmax: R.Pmax, PmaxRel: R.Pmax, imb: R.imb, S: R.S, Sopt: R.Sopt, hpo: R.hpo }; }
     J.trials.forEach((t, i) => p.sauts.push({ ...t, date, session: sid, ...(fv && i === 0 ? { fv } : {}) }));
-    J.trials = []; save(); flash("Session enregistrée"); rr();
+    J.trials = []; jjClearVideo(J); J.view = "home"; save(); flash("Session enregistrée"); render();
   },
   jjDelSession: (el) => { const ids = el.dataset.ids.split(","); UI.modal = { kind: "confirm", title: "Supprimer cette session ?", text: "Tous ses essais seront effacés.", on: () => { const p = P(); p.sauts = p.sauts.filter((s) => !ids.includes(s.id)); save(); UI.keepScroll = true; } }; rr(); },
   jjManual: () => { UI.modal = { kind: "jjManual" }; rr(); },
@@ -1755,7 +1769,7 @@ const ACT = {
   closeModal: () => { UI.modal = null; rr(); },
   closeModalBg: (el, e) => { if (e.target === el) { UI.modal = null; rr(); } },
   askDelete: () => { const p0 = P(); UI.modal = { kind: "confirm", title: `Supprimer ${p0.prenom} ${p0.nom.toUpperCase()} ?`, text: "Le dossier et ses documents seront effacés définitivement de cet iPad. Pense à avoir une sauvegarde.", on: () => { const p = P(); (p.docs || []).forEach((d) => fileDel(d.id)); DB.patients = DB.patients.filter((x) => x.id !== UI.pid); save(); UI.view = "home"; } }; rr(); },
-  confirmYes: () => { const f = UI.modal.on; UI.modal = null; f(); render(); },
+  confirmYes: () => { const f = UI.modal.on, after = UI.modal.after; UI.modal = null; f(); render(); if (after) after(); },
   delItem: (el) => { const arr = el.dataset.arr, id = el.dataset.id; UI.modal = { kind: "confirm", title: "Supprimer ?", text: "Cette saisie sera effacée.", on: () => { const p = P(); p[arr] = p[arr].filter((x) => x.id !== id); if (UI.edit && UI.edit.id === id) UI.edit = null; save(); UI.keepScroll = true; } }; rr(); },
   newSeance: () => { const p = P(); p.seances.push({ id: uid(), date: today(), type: "Séance", notes: "" }); save(); rr(); },
   newMesure: () => { P().mesures.push({ id: uid(), date: today(), v: {} }); save(); rr(); },
@@ -1805,7 +1819,7 @@ document.addEventListener("click", (e) => {
   if (el.dataset.tab) { UI.tab = el.dataset.tab; UI.edit = null; render(); return; }
   if (el.dataset.bsec) { UI.bilanSec = el.dataset.bsec; rr(); return; }
   if (el.dataset.qsreg) { UI.qsReg = el.dataset.qsreg; rr(); return; }
-  if (el.dataset.step) { const v = $("#jv"); if (v) { v.pause(); const f = +UI.jump.fps || 240; v.currentTime = Math.max(0, Math.min(v.duration || 0, Math.round(v.currentTime * f) / f + (+el.dataset.step) / f)); UI.jump.t = v.currentTime; } return; }
+  if (el.dataset.step) { const v = $("#jv"); if (v) { v.pause(); const f = +UI.jump.fps || 30; const fr = Math.round(v.currentTime * f - 0.5) + (+el.dataset.step); v.currentTime = Math.max(0, Math.min(v.duration || 0, (fr + 0.5) / f)); UI.jump.t = v.currentTime; } return; }
   if (el.dataset.mark) { const v = $("#jv"); if (v) { UI.jump.marks[el.dataset.mark] = v.currentTime; UI.jump.t = v.currentTime; UI.jump.manual = null; rr(); } return; }
   if (el.dataset.set) {
     const path = el.dataset.set; let v = el.dataset.v; if (el.dataset.num) v = +v;
@@ -1835,12 +1849,13 @@ document.addEventListener("change", (e) => {
   if (el.id === "docFile" && el.files.length) { addDocs([...el.files]); return; }
   if (el.id === "np_pdf" && el.files[0]) { keepNP(); UI.modal.file = el.files[0]; rr(); return; }
   if (el.id === "homePdf" && el.files[0]) { const f = el.files[0]; UI.modal = { kind: "newPatient", file: f, debut: today() }; rr(); setTimeout(() => $("#np_nom")?.focus(), 50); return; }
-  if (el.id === "jumpFile" && el.files[0]) { const J = jjState(); if (J.url) URL.revokeObjectURL(J.url); J.url = URL.createObjectURL(el.files[0]); J.marks = {}; J.seq = []; J.pts = {}; J.pick = null; J.ar = null; J.t = 0; rr(); return; }
+  if (el.id === "jumpFile" && el.files[0]) { const J = jjState(); if (J.url) URL.revokeObjectURL(J.url); J.url = URL.createObjectURL(el.files[0]); J.marks = {}; J.seq = []; J.pts = {}; J.pick = null; J.ar = null; J.fpsAuto = false; J.t = 0; rr(); return; }
   if (el.dataset.p && (el.type === "date" || el.classList.contains("datein"))) rr();
   else if (el.dataset.p && UI.view === "patient" && ["fiche", "mesures", "bilan"].includes(UI.tab)) { /* pas de re-rendu : garde le focus */ }
 });
 document.addEventListener("focusout", (e) => { if (e.target.dataset && e.target.dataset.p && UI.view === "patient" && UI.tab === "mesures") setTimeout(() => { if (!document.activeElement || !document.activeElement.dataset.p) rr(); }, 120); });
 
+document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
 let holdT = null;
 document.addEventListener("pointerdown", (e) => { const h = e.target.closest("[data-hold]"); if (!h) return; h.classList.add("holding"); holdT = setTimeout(() => { UI.patientMode = null; if (DB.settings.pinHash) { UI.locked = true; UI.pin = ""; } render(); }, 1000); });
 ["pointerup", "pointercancel", "pointerleave"].forEach((t) => document.addEventListener(t, () => { clearTimeout(holdT); document.querySelectorAll(".holding").forEach((x) => x.classList.remove("holding")); }));
